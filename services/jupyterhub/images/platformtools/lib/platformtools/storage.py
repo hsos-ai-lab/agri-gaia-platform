@@ -14,6 +14,7 @@ import json
 import requests
 import subprocess
 
+from contextlib import ExitStack
 from glob import glob
 
 from minio import Minio
@@ -139,6 +140,7 @@ class ModelStorage:
         format,
         labels=None,
         dataset_id=None,
+        notebook_path=None,
     ):
         """Creates a new model entry in the platform from a local model file.
 
@@ -150,6 +152,10 @@ class ModelStorage:
             labels: Optional list of Agrovoc keyword URIs to attach to the model.
             dataset_id: Optional ID of the dataset (see `PlatformStorage.datasets.list()`)
                 this model was trained on or derived from.
+            notebook_path: Path to the notebook that produced the model; it is stored
+                next to the model and included when the model is pushed to GitLab.
+                Defaults to the running notebook, as last saved to disk, so save the
+                notebook before calling this. Pass False to upload no notebook.
 
         Returns:
             The created model's JSON representation, as returned by the platform API.
@@ -169,13 +175,49 @@ class ModelStorage:
         for label in labels or []:
             data.append(("labels", label))
 
-        with open(model_file_path, "rb") as model_file:
-            files = {"modelfile": (os.path.basename(model_file_path), model_file)}
+        if notebook_path is None:
+            notebook_path = _running_notebook_path()
+            if notebook_path is None:
+                print("Could not find the running notebook; uploading the model without it.")
+            else:
+                print(f"Uploading the notebook '{notebook_path}' as last saved to disk.")
+        if notebook_path and not os.path.isfile(notebook_path):
+            raise ValueError(f"notebook_path '{notebook_path}' does not exist.")
+
+        with ExitStack() as stack:
+            files = {
+                "modelfile": (
+                    os.path.basename(model_file_path),
+                    stack.enter_context(open(model_file_path, "rb")),
+                )
+            }
+            if notebook_path:
+                files["notebook"] = (
+                    os.path.basename(notebook_path),
+                    stack.enter_context(open(notebook_path, "rb")),
+                )
             r = requests.post(
                 f"{BACKEND_URL}/models", auth=BackendAuth(), data=data, files=files
             )
         r.raise_for_status()
         return r.json()
+
+
+def _running_notebook_path():
+    """Returns the path of the notebook this kernel belongs to, or None.
+
+    Jupyter Server passes the notebook's path, relative to its root directory, to
+    the kernel as JPY_SESSION_NAME; the kernel itself runs in the notebook's folder.
+    """
+    session = os.environ.get("JPY_SESSION_NAME")
+    if not session or not session.endswith(".ipynb"):
+        return None
+    candidates = [
+        session,
+        os.path.join(os.path.expanduser("~"), session),
+        os.path.join(os.getcwd(), os.path.basename(session)),
+    ]
+    return next((c for c in candidates if os.path.isfile(c)), None)
 
 
 class ServiceStorage:
