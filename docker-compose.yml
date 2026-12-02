@@ -273,27 +273,6 @@ services:
       start_period: 30s
     profiles: ["semantics"]
 
-  # The WebVOWL ontology visualizer
-  webvowl:
-    restart: unless-stopped
-    expose:
-      - "8080"
-    build:
-      context: ./
-      dockerfile: services/webvowl/Dockerfile
-      args:
-        - WEBVOWL_VERSION=1.1.7
-        - OWL2VOWL_VERSION=0.3.7
-        - DEFAULT_ONTOLOGY_NAME=agri-gaia-onto
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.webvowl.rule=Host(`webvowl.${PROJECT_BASE_URL}`)
-      - traefik.http.routers.webvowl.tls=true
-      - traefik.http.routers.webvowl.tls.options=default
-      - traefik.http.routers.webvowl.middlewares=security-headers
-      - traefik.http.routers.webvowl.entrypoints=https
-    profiles: ["semantics"]
-
   # The MinIO S3 Storage
   minio:
     build:
