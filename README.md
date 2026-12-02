@@ -70,7 +70,7 @@ The platform is deployed with **Docker Compose**. This repository contains the C
 - **Model training**: build and run GPU-enabled training containers from templates (EfficientNet, Mask R-CNN, YOLOv5, YOLOv11, or your own [train container templates](https://github.com/hsos-ai-lab/agri-gaia-train-container-template)), with optional ONNX export.
 - **Model inference**: batch inference with [NVIDIA Triton Inference Server](https://developer.nvidia.com/triton-inference-server) and custom [inference container images](https://github.com/hsos-ai-lab/agri-gaia-inference-container-template).
 - **Edge deployment**: register edge devices and deploy models, containers and applications to them through Portainer Edge.
-- **Semantic web**: an RDF triple store (Apache Jena Fuseki) with AGROVOC, GeoNames and Gaia-X ontologies, visualized with WebVOWL.
+- **Semantic web**: an RDF triple store (Apache Jena Fuseki) with AGROVOC, GeoNames and Gaia-X ontologies.
 - **Data spaces**: an Eclipse Dataspace Connector (EDC) for publishing and consuming datasets, models and services in a data space.
 - **Notebooks**: per-user JupyterLab environments through JupyterHub, with direct access to the user's object storage.
 - **ARC integration (AgDaFair)**: import datasets from NFDI4Plants ARCs, train models on them in JupyterHub, and push the results back into the ARC's GitLab repository (see [AgDaFair](#-agdafair-nfdi4plants-arc-integration)).
@@ -112,13 +112,12 @@ flowchart LR
         subgraph ext["Edge, semantics and data spaces"]
             portainer["Portainer"]
             fuseki[("Apache Jena Fuseki")]
-            webvowl["WebVOWL"]
             edc["Eclipse Dataspace<br/>Connector"]
         end
     end
 
     traefik --> frontend & backend & keycloak
-    traefik --> minio & registry & cvat & jupyter & portainer & fuseki & webvowl & edc
+    traefik --> minio & registry & cvat & jupyter & portainer & fuseki & edc
     frontend -->|"REST"| backend
     backend --> postgres & postgis & minio & fuseki
     backend --> build --> registry
@@ -144,7 +143,6 @@ The services are organized in [Compose profiles](https://docs.docker.com/compose
 | `postgis_backend` | `postgis/postgis:14-3.3` | – | – |
 | `portainer` | Portainer CE 2.19.5 (built from source) | `portainer.`, `edge.` | `edge` |
 | `fuseki` | Apache Jena Fuseki 4.6.1 | `fuseki.` | `semantics` |
-| `webvowl` | WebVOWL 1.1.7 | `webvowl.` | `semantics` |
 | `cvat_server`, `cvat_ui`, `cvat_db`, `cvat_redis`, `cvat_opa` | CVAT v2.4.2 | `cvat.` | `annotation` |
 | `nuclio` | `quay.io/nuclio/dashboard:1.16.4-amd64` | `nuclio.` | `annotation` |
 | `prometheus`, `node-exporter`, `cadvisor` | Prometheus stack | `prometheus.` | `monitoring` |
@@ -412,7 +410,7 @@ Under Linux, `localhost` always refers to the current device, so another domain 
 1. To associate the IP address of your development system (e.g. `192.168.xx.xx`) with that domain, add the platform sub-domains to the `/etc/hosts` file of your **client** machine:
 
    ```bash
-   echo '192.168.xx.xx  app.agri-gaia.dev portainer.agri-gaia.dev edge.agri-gaia.dev keycloak.agri-gaia.dev registry.agri-gaia.dev minio-console.agri-gaia.dev minio.agri-gaia.dev cvat.agri-gaia.dev nuclio.agri-gaia.dev api.agri-gaia.dev webvowl.agri-gaia.dev fuseki.agri-gaia.dev traefik.agri-gaia.dev prometheus.agri-gaia.dev monitoring.agri-gaia.dev jupyterhub.agri-gaia.dev edc.agri-gaia.dev edc-web.agri-gaia.dev edc-ids.agri-gaia.dev' | sudo tee -a /etc/hosts
+   echo '192.168.xx.xx  app.agri-gaia.dev portainer.agri-gaia.dev edge.agri-gaia.dev keycloak.agri-gaia.dev registry.agri-gaia.dev minio-console.agri-gaia.dev minio.agri-gaia.dev cvat.agri-gaia.dev nuclio.agri-gaia.dev api.agri-gaia.dev fuseki.agri-gaia.dev traefik.agri-gaia.dev prometheus.agri-gaia.dev monitoring.agri-gaia.dev jupyterhub.agri-gaia.dev edc.agri-gaia.dev edc-web.agri-gaia.dev edc-ids.agri-gaia.dev' | sudo tee -a /etc/hosts
    ```
 
 2. Deploy the platform on your development system with the [Platform Deployment](https://github.com/hsos-ai-lab/agri-gaia-platform-deployment) repository. Its `setup-env.sh` script generates a suitable configuration.
@@ -471,8 +469,7 @@ agri-gaia-platform/
 │   ├── monitoring/            # Prometheus and Grafana provisioning
 │   ├── nuclio/                # Nuclio platform configuration
 │   ├── portainer/             # Portainer CE built from source
-│   ├── traefik/               # Dynamic TLS configuration
-│   └── webvowl/               # Ontology visualization
+│   └── traefik/               # Dynamic TLS configuration
 ├── docker-compose.yml
 ├── docker-compose.override.yml
 ├── docker-compose.prod.yml
