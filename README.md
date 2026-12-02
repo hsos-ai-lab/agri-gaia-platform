@@ -75,7 +75,7 @@ The platform is deployed with **Docker Compose**. This repository contains the C
 - **Model inference**: batch inference with [NVIDIA Triton Inference Server](https://developer.nvidia.com/triton-inference-server) and custom [inference container images](https://github.com/hsos-ai-lab/agri-gaia-inference-container-template).
 - **Edge deployment**: register edge devices and deploy models, containers and applications to them through Portainer Edge.
 - **Edge benchmarking**: benchmark models on physical edge devices, compare the results and get device recommendations through an external Edge Benchmarking Service.
-- **Semantic web**: an RDF triple store (Apache Jena Fuseki) with AGROVOC, GeoNames and Gaia-X ontologies, visualized with WebVOWL.
+- **Semantic web**: an RDF triple store (Apache Jena Fuseki) with AGROVOC, GeoNames and Gaia-X ontologies.
 - **Data spaces**: an Eclipse Dataspace Connector (EDC) for publishing and consuming datasets, models and services in a data space.
 - **Notebooks**: per-user JupyterLab environments through JupyterHub, with direct access to the user's object storage.
 - **Identity and access**: single sign-on for all components through Keycloak (OpenID Connect).
@@ -116,13 +116,12 @@ flowchart LR
         subgraph ext["Edge, semantics and data spaces"]
             portainer["Portainer"]
             fuseki[("Apache Jena Fuseki")]
-            webvowl["WebVOWL"]
             edc["Eclipse Dataspace<br/>Connector"]
         end
     end
 
     traefik --> frontend & backend & keycloak
-    traefik --> minio & registry & cvat & jupyter & portainer & fuseki & webvowl & edc
+    traefik --> minio & registry & cvat & jupyter & portainer & fuseki & edc
     frontend -->|"REST"| backend
     backend --> postgres & postgis & minio & fuseki
     backend --> build --> registry
@@ -149,7 +148,6 @@ The services are organized in [Compose profiles](https://docs.docker.com/compose
 | `postgis_backend` | `postgis/postgis:16-3.4` | – | – |
 | `portainer` | Portainer CE 2.19.5 (built from source) | `portainer.`, `edge.` | `edge` |
 | `fuseki` | Apache Jena Fuseki 4.10.0 | `fuseki.` | `semantics` |
-| `webvowl` | WebVOWL 1.1.7 | `webvowl.` | `semantics` |
 | `cvat_server`, `cvat_ui`, `cvat_db`, `cvat_redis`, `cvat_opa` | CVAT v2.4.2 | `cvat.` | `annotation` |
 | `nuclio` | `quay.io/nuclio/dashboard:1.16.4-amd64` | `nuclio.` | `annotation` |
 | `prometheus`, `node-exporter`, `cadvisor` | Prometheus v2.53.2, Node Exporter v1.8.2, cAdvisor v0.47.1 | `prometheus.` | `monitoring` |
@@ -293,7 +291,6 @@ The platform is configured mainly through environment variables in the [`.env`](
 | `BACKEND_*` | Backend OIDC client, PostgreSQL/PostGIS credentials, registry webhook token and TLS verification |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_IMAGE`, `MINIO_IMAGE_TAG` | MinIO root credentials, image (default: `docker.io/pgsty/silo`) and image tag |
 | `FUSEKI_ADMIN_USER`, `FUSEKI_ADMIN_PASSWORD`, `FUSEKI_JENA_VERSION`, `FUSEKI_JVM_ARGS` | Apache Jena Fuseki administrator, version and JVM options |
-| `WEBVOWL_VERSION`, `WEBVOWL_OWL2VOWL_VERSION`, `WEBVOWL_DEFAULT_ONTOLOGY_NAME` | WebVOWL and OWL2VOWL versions and the ontology shown by default |
 | `CONNECTOR_PASSWORD`, `KEYSTORE_PASSWORD` | EDC management API key and keystore password |
 | `ACME_*`, `DUCKDNS_TOKEN` | Settings for ACME (Let's Encrypt / External Account Binding) certificates |
 | `PORTAINER_*` | Portainer edition, version, OIDC client, admin password and edge port |
@@ -381,7 +378,7 @@ Under Linux, `localhost` always refers to the current device, so another domain 
 1. To associate the IP address of your development system (e.g. `192.168.xx.xx`) with that domain, add the platform sub-domains to the `/etc/hosts` file of your **client** machine:
 
    ```bash
-   echo '192.168.xx.xx  app.agri-gaia.dev portainer.agri-gaia.dev edge.agri-gaia.dev keycloak.agri-gaia.dev registry.agri-gaia.dev minio-console.agri-gaia.dev minio.agri-gaia.dev cvat.agri-gaia.dev nuclio.agri-gaia.dev api.agri-gaia.dev webvowl.agri-gaia.dev fuseki.agri-gaia.dev traefik.agri-gaia.dev prometheus.agri-gaia.dev monitoring.agri-gaia.dev jupyterhub.agri-gaia.dev edc.agri-gaia.dev edc-web.agri-gaia.dev edc-ids.agri-gaia.dev' | sudo tee -a /etc/hosts
+   echo '192.168.xx.xx  app.agri-gaia.dev portainer.agri-gaia.dev edge.agri-gaia.dev keycloak.agri-gaia.dev registry.agri-gaia.dev minio-console.agri-gaia.dev minio.agri-gaia.dev cvat.agri-gaia.dev nuclio.agri-gaia.dev api.agri-gaia.dev fuseki.agri-gaia.dev traefik.agri-gaia.dev prometheus.agri-gaia.dev monitoring.agri-gaia.dev jupyterhub.agri-gaia.dev edc.agri-gaia.dev edc-web.agri-gaia.dev edc-ids.agri-gaia.dev' | sudo tee -a /etc/hosts
    ```
 
 2. Deploy the platform on your development system with the [Platform Deployment](https://github.com/hsos-ai-lab/agri-gaia-platform-deployment) repository. Its `setup-env.sh` script generates a suitable configuration.
@@ -440,8 +437,7 @@ agri-gaia-platform/
 │   ├── monitoring/            # Prometheus and Grafana provisioning
 │   ├── nuclio/                # Nuclio platform configuration
 │   ├── portainer/             # Portainer CE built from source
-│   ├── traefik/               # Dynamic TLS configuration
-│   └── webvowl/               # Ontology visualization
+│   └── traefik/               # Dynamic TLS configuration
 ├── docker-compose.yml
 ├── docker-compose.override.yml
 ├── docker-compose.prod.yml

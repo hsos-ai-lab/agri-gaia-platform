@@ -266,25 +266,6 @@ services:
       - "traefik.http.routers.fuseki.middlewares=security-headers"
     profiles: [ "semantics" ]
 
-  # The WebVOWL ontology visualizer
-  webvowl:
-    restart: unless-stopped
-    expose:
-      - "8080"
-    build:
-      context: ./
-      dockerfile: services/webvowl/Dockerfile
-      args:
-        - WEBVOWL_VERSION=${WEBVOWL_VERSION}
-        - OWL2VOWL_VERSION=${WEBVOWL_OWL2VOWL_VERSION}
-        - DEFAULT_ONTOLOGY_NAME=${WEBVOWL_DEFAULT_ONTOLOGY_NAME}
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.webvowl.rule=Host(`webvowl.${PROJECT_BASE_URL}`)"
-      - "traefik.http.routers.webvowl.entrypoints=websecure"
-      - "traefik.http.routers.webvowl.middlewares=security-headers"
-    profiles: [ "semantics" ]
-
   # The MinIO S3 Storage
   minio:
     build:
