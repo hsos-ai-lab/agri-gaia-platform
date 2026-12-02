@@ -79,10 +79,6 @@ services:
     labels:
       - "traefik.http.routers.fuseki.tls.certresolver=cloudflare"
 
-  webvowl:
-    labels:
-      - "traefik.http.routers.webvowl.tls.certresolver=cloudflare"
-
   minio:
     labels:
       - "traefik.http.routers.minio.tls.certresolver=cloudflare"
