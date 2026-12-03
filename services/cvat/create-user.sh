@@ -11,16 +11,20 @@
 #
 # SPDX-License-Identifier: MIT
 
-USERNAME="${1}"
-EMAIL="${2}"
-PASSWORD="${3}"
-FIRST_NAME="${4}"
-LAST_NAME="${5}"
+# The values reach Python through the environment and a quoted heredoc,
+# so a quote in a name or email is never parsed as code.
+export CU_USERNAME="${1}"
+export CU_EMAIL="${2}"
+export CU_PASSWORD="${3}"
+export CU_FIRST_NAME="${4}"
+export CU_LAST_NAME="${5}"
 
-cat <<EOF | python3 "${HOME}/manage.py" shell && echo "User ${USERNAME} created!"
+cat <<'EOF' | python3 "${HOME}/manage.py" shell && echo "User ${CU_USERNAME} created!"
+import os
 from django.contrib.auth.models import User
-u = User.objects.create_user(username='${USERNAME}', email='${EMAIL}', password='${PASSWORD}')
-u.first_name = '${FIRST_NAME}'
-u.last_name = '${LAST_NAME}'
+env = os.environ
+u = User.objects.create_user(username=env['CU_USERNAME'], email=env['CU_EMAIL'], password=env['CU_PASSWORD'])
+u.first_name = env['CU_FIRST_NAME']
+u.last_name = env['CU_LAST_NAME']
 u.save()
 EOF
