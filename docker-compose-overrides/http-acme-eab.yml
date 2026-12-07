@@ -60,10 +60,6 @@ services:
     labels:
       - traefik.http.routers.fuseki.tls.certresolver=httpresolver
 
-  webvowl:
-    labels:
-      - traefik.http.routers.webvowl.tls.certresolver=httpresolver
-
   minio:
     labels:
       - traefik.http.routers.minio.tls.certresolver=httpresolver
