@@ -41,6 +41,7 @@ SPDX-License-Identifier: MIT
 - [Overview](#-overview)
 - [Features](#-features)
 - [Architecture](#-architecture)
+- [AgDaFair: NFDI4Plants ARC Integration](#-agdafair-nfdi4plants-arc-integration)
 - [Requirements](#-requirements)
 - [Getting Started](#-getting-started)
 - [Configuration](#-configuration)
@@ -72,6 +73,7 @@ The platform is deployed with **Docker Compose**. This repository contains the C
 - **Semantic web**: an RDF triple store (Apache Jena Fuseki) with AGROVOC, GeoNames and Gaia-X ontologies.
 - **Data spaces**: an Eclipse Dataspace Connector (EDC) for publishing and consuming datasets, models and services in a data space.
 - **Notebooks**: per-user JupyterLab environments through JupyterHub, with direct access to the user's object storage.
+- **ARC integration (AgDaFair)**: import datasets from NFDI4Plants ARCs, train models on them in JupyterHub, and push the results back into the ARC's GitLab repository (see [AgDaFair](#-agdafair-nfdi4plants-arc-integration)).
 - **Identity and access**: single sign-on for all components through Keycloak (OpenID Connect).
 - **Monitoring**: Prometheus, cAdvisor, Node Exporter and Grafana dashboards.
 
@@ -150,6 +152,62 @@ The services are organized in [Compose profiles](https://docs.docker.com/compose
 
 > [!IMPORTANT]
 > The `annotation` and `semantics` profiles are effectively **required**: the frontend depends on `cvat_server` and the backend depends on `fuseki`. The profiles `edge`, `monitoring`, `edc` and `triton` are optional.
+
+## 🌾 AgDaFair: NFDI4Plants ARC Integration
+
+The platform integrates with [NFDI4Plants](https://nfdi4plants.de/) Annotated Research Contexts (ARCs) hosted on GitLab: a dataset can be imported from an ARC, used to train a model on the platform, and the resulting model can be pushed back into the same ARC.
+
+### Walkthrough: from an ARC dataset to a trained model back in GitLab
+
+1. **Get the dataset into the platform.** Open your ARC in the NFDI4Plants DataHub and click its AgDaFair tag. This triggers a GitLab CI pipeline in the ARC's own repository, which imports the dataset into the platform (see [Importing a dataset from an ARC](#importing-a-dataset-from-an-arc) below). Once the pipeline finishes, the dataset shows up in the platform's Dataset Management page.
+
+2. **Train a model in JupyterHub.** Open JupyterHub and, if you need a GPU, start a server using the **pytorch** (or **tf2**) profile. From a notebook, use the `platformtools` library to find and mount the dataset from MinIO:
+
+   ```python
+   from platformtools.storage import PlatformStorage
+
+   s3 = PlatformStorage()
+   dataset = next(d for d in s3.datasets.list() if d["name"] == "<your dataset name>")
+   s3.mount_bucket_for_object(dataset)
+   dataset_path = s3.get_mounted_path_for_object(dataset)
+   ```
+
+   [`platformtools/examples/train_classifier.ipynb`](services/jupyterhub/images/platformtools/examples/train_classifier.ipynb) is a full worked example built on exactly this dataset, training a ResNet101 classifier with PyTorch Lightning and labeling images by their folder names. [`train_classifier_from_metadata.ipynb`](services/jupyterhub/images/platformtools/examples/train_classifier_from_metadata.ipynb) does the same, but takes each image's label from the ARC's own metadata instead (the "Infection Label" characteristic of the plot sample it shows), via `s3.datasets.file_metadata(dataset)`, which also returns per-image parameters like GPS position and capture time. Once training is done, register the resulting model with the platform, linking it to the dataset it was trained on:
+
+   ```python
+   s3.models.create(
+       name="My Model",
+       model_file_path="./model.pt",
+       description="Trained on <your dataset name>.",
+       format="pytorch",  # or "onnx", "tensorflow", "tensorrt"
+       dataset_id=dataset["id"],
+   )
+   ```
+
+3. **Push the trained model back into the ARC.** Because the model is linked to a dataset with GitLab origin info, it now shows a **Push to GitLab** button in the platform's Model Management page. Before clicking it, create a GitLab **Personal Access Token (PAT)** on the ARC's GitLab instance (e.g. `git.nfdi4plants.org`) under _User Settings → Access Tokens_, with `write_repository` and `write_package` scope. Click **Push to GitLab**, paste the PAT into the dialog (it's used only for this one request and never stored by the platform), optionally attach any extra files (e.g. training logs), and confirm. The model and any attachments are committed as Git LFS objects under `runs/<upload timestamp>/`, on the branch the dataset was originally imported from, directly into the ARC's GitLab repository — alongside a `source_commit.txt` recording the exact commit of the ARC the dataset was imported from, and the dataset's CVAT annotations (`annotations.xml`), refreshed from CVAT and included automatically whenever the dataset was annotated.
+
+### Importing a dataset from an ARC
+
+The flow starts in the NFDI4Plants **DataHub**: clicking the AgDaFair tag on an ARC there triggers a GitLab CI pipeline in that ARC's repository, which calls the platform's `POST /agdafair/import` endpoint (see [`agri_gaia_backend/routers/agdafair.py`](services/backend/agri_gaia_backend/routers/agdafair.py)) with the ARC's GitLab project ID, API URL, branch, commit ID, and a short-lived access token.
+
+The backend then:
+
+- Downloads the ARC's RO-Crate metadata (`arc-ro-crate-metadata.json`) and every LFS-tracked file it references.
+- Creates a `Dataset` entry for it and uploads the files to MinIO.
+- Stores the RO-Crate's title/description as DCAT metadata, and the ARC's GitLab project ID, API URL, branch and commit ID as platform-specific triples, in the shared Fuseki metadata store, so the dataset's GitLab origin can be looked up again later.
+- Stores the complete RO-Crate itself as its own named graph (`<dataset URI>#_ROCrate`) in the same persistent store. Its per-file metadata (sample, sample characteristics such as labels, and capture parameters) is exposed via `GET /datasets/{id}/ro-crate/files`.
+
+### Linking models to their source dataset
+
+A `Model` can be linked to the `Dataset` it is based on:
+
+- Models produced by training on the platform are linked automatically.
+- Models uploaded manually can be linked via a dataset picker in the upload dialog.
+- Models created from a JupyterHub notebook via the `platformtools` library (`s3.models.create(...)`, see [`platformtools/storage.py`](services/jupyterhub/images/platformtools/lib/platformtools/storage.py)) can pass a `dataset_id` for the same purpose.
+
+### Pushing a model back to the ARC
+
+If a model's linked dataset has a recorded GitLab reference, the model list shows a "Push to GitLab" action. Clicking it prompts for a GitLab access token (never stored by the platform) and lets the user attach any number of additional files. The model, along with any attachments, a `source_commit.txt` recording the dataset's source commit ID, and — if the dataset was annotated in CVAT — its annotations (re-fetched from CVAT and uploaded as `annotations.xml`, same CVAT-XML format and path convention used elsewhere in the platform), is then uploaded as Git LFS objects and committed under `runs/<upload timestamp>/` in the branch the dataset was originally imported from (falling back to the ARC's default branch if that wasn't recorded).
 
 ## 📋 Requirements
 
